@@ -2,7 +2,11 @@
 
 #include "ReactNativeFs.h"
 
+#include <algorithm>
+#include <chrono>
 #include <filesystem>
+#include <memory>
+#include <mutex>
 #include <sstream>
 #include <stack>
 #include <windows.h>
@@ -1248,13 +1252,6 @@ IAsyncAction ReactNativeFs::ProcessUploadRequestAsync(
           }
         }
 
-        m_context.CallJSFunction(L"RCTDeviceEventEmitter", L"emit", L"UploadBegin",
-            JSValueObject{
-                { "jobId", jobId },
-            });
-
-        uint64_t totalUploaded{ 0 };
-
         for (const auto& fileInfo : files)
         {
             auto const& fileObj{ fileInfo.AsObject() };
@@ -1269,22 +1266,53 @@ IAsyncAction ReactNativeFs::ProcessUploadRequestAsync(
             splitPath(wFilePath, directoryPath, fileName);
             StorageFolder folder{ co_await StorageFolder::GetFolderFromPathAsync(directoryPath) };
             StorageFile file{ co_await folder.GetFileAsync(fileName) };
-            auto properties{ co_await file.GetBasicPropertiesAsync() };
 
             HttpBufferContent entry{ co_await FileIO::ReadBufferAsync(file) };
             requestContent.Add(entry, name, filename);
-
-            totalUploaded += properties.Size();
-            m_context.CallJSFunction(L"RCTDeviceEventEmitter", L"emit", L"UploadProgress",
-                JSValueObject{
-                    { "jobId", jobId },
-                    { "totalBytesExpectedToSend", totalUploadSize },   // The total number of bytes that will be sent to the server
-                    { "totalBytesSent", totalUploaded },
-                });
         }
 
         requestMessage.Content(requestContent);
-        HttpResponseMessage response = co_await m_httpClient.SendRequestAsync(requestMessage, HttpCompletionOption::ResponseHeadersRead);
+
+        // The codegen event emitters, which RNFS.onUploadBegin() and onUploadProgress() listen to.
+        if (options.hasBeginCallback)
+        {
+            onUploadBegin(ReactNativeFsSpec_UploadBeginCallbackArgT{ jobId });
+        }
+
+        auto sending{ m_httpClient.SendRequestAsync(requestMessage, HttpCompletionOption::ResponseHeadersRead) };
+
+        if (options.hasProgressCallback)
+        {
+            struct Reported
+            {
+                std::mutex lock;
+                std::chrono::steady_clock::time_point at{};
+                uint64_t sent{ 0 };
+            };
+            auto reported{ std::make_shared<Reported>() };
+
+            sending.Progress([emit = onUploadProgress, reported, jobId, totalUploadSize](auto const&, HttpProgress const& progress)
+            {
+                // The whole form, boundaries included, when the client knows it; the files' bytes otherwise.
+                uint64_t total{ progress.TotalBytesToSend ? progress.TotalBytesToSend.Value() : totalUploadSize };
+                uint64_t sent{ (std::min)(progress.BytesSent, total) };
+                auto now{ std::chrono::steady_clock::now() };
+                {
+                    std::lock_guard guard{ reported->lock };
+                    // At most four a second, but always the final count.
+                    if (sent == reported->sent ||
+                        (sent < total && now - reported->at < std::chrono::milliseconds(250)))
+                    {
+                        return;
+                    }
+                    reported->at = now;
+                    reported->sent = sent;
+                }
+                emit(ReactNativeFsSpec_UploadProgressCallbackArgT{ jobId, double(total), double(sent) });
+            });
+        }
+
+        HttpResponseMessage response = co_await sending;
 
         auto statusCode{ std::to_string(int(response.StatusCode())) };
         auto resultHeaders{ winrt::to_string(response.Headers().ToString()) };
