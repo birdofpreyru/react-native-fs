@@ -1272,6 +1272,22 @@ IAsyncAction ReactNativeFs::ProcessUploadRequestAsync(
             auto properties{ co_await file.GetBasicPropertiesAsync() };
 
             HttpBufferContent entry{ co_await FileIO::ReadBufferAsync(file) };
+
+            // Without a Content-Type, servers take the part as application/octet-stream.
+            // Use `filetype` when given, else the type Windows knows for the file's extension.
+            winrt::Windows::Web::Http::Headers::HttpMediaTypeHeaderValue mediaType{ nullptr };
+            auto const* filetype{ fileObj["filetype"].TryGetString() };
+            if (!filetype || filetype->empty() ||
+                !winrt::Windows::Web::Http::Headers::HttpMediaTypeHeaderValue::TryParse(winrt::to_hstring(*filetype), mediaType))
+            {
+                auto const contentType{ file.ContentType() };
+                if (contentType.empty() || !winrt::Windows::Web::Http::Headers::HttpMediaTypeHeaderValue::TryParse(contentType, mediaType))
+                {
+                    mediaType = winrt::Windows::Web::Http::Headers::HttpMediaTypeHeaderValue{ L"application/octet-stream" };
+                }
+            }
+            entry.Headers().ContentType(mediaType);
+
             requestContent.Add(entry, name, filename);
 
             totalUploaded += properties.Size();
