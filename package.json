@@ -34,7 +34,7 @@
     "type": "git",
     "url": "git+https://github.com/birdofpreyru/react-native-fs.git"
   },
-  "author": "Dr. Sergey Pogodin <dr.pogodin@gmail.com> (https://dr.pogodin.studio)",
+  "author": "Dr. Sergey Pogodin <doc@pogodin.studio> (https://dr.pogodin.studio)",
   "license": "MIT",
   "funding": {
     "type": "github",
@@ -67,7 +67,7 @@
     "prettier": "^3.10.3",
     "react": "19.3.1",
     "react-native": "0.89.1",
-    "react-native-builder-bob": "^0.44.1",
+    "react-native-builder-bob": "^0.44.2",
     "typescript": "^6.0.3"
   },
   "peerDependencies": {
@@ -109,13 +109,16 @@
       "separateDataTypes": true
     }
   },
+  "swiftpmConfig": {
+    "name": "ReactNativeFs"
+  },
   "create-react-native-library": {
     "type": "turbo-module",
     "languages": "kotlin-objc",
     "tools": [
       "eslint"
     ],
-    "version": "0.64.0"
+    "version": "0.65.0"
   },
   "react-native-windows": {
     "init-windows": {
