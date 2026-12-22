@@ -27,10 +27,26 @@ let package = Package(
         FileManager.default.fileExists(atPath: "\(Context.packageDirectory)/\($0)")
       },
       sources: ["ios"],
-      publicHeadersPath: "ios/include",
+      publicHeadersPath: "ios",
+      cSettings: [
+        .define("RCT_NEW_ARCH_ENABLED", to: "1"),
+        .headerSearchPath("ios"),
+        .headerSearchPath("."),
+        .unsafeFlags(["-include", "react-native-spm-prefix.h"]),
+      ],
       cxxSettings: [
+        .define("RCT_NEW_ARCH_ENABLED", to: "1"),
+        .headerSearchPath("ios"),
+        .headerSearchPath("."),
+        .unsafeFlags(["-include", "react-native-spm-prefix.h"]),
         .define("DEBUG", .when(configuration: .debug)),
         .define("NDEBUG", .when(configuration: .release)),
+      ],
+      linkerSettings: [
+        .linkedFramework("UIKit"),
+        .linkedFramework("Foundation"),
+        .linkedFramework("CoreGraphics"),
+        .linkedFramework("AVFoundation"),
       ]
     ),
   ],
