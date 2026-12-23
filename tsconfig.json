@@ -10,7 +10,6 @@
       "drpogodin-react-native-fs-source",
       "react-native-strict-api"
     ],
-    "esModuleInterop": true,
     "forceConsistentCasingInFileNames": true,
     "jsx": "react-jsx",
     "lib": ["ESNext"],

@@ -23,7 +23,7 @@
 
 @implementation ReactNativeFs {
   int lastDataKey;
-  NSMutableDictionary<NSNumber*,NSMutableData*> *data;
+  NSMutableDictionary<NSNumber*,RCTArrayBuffer*> *data;
   NSMutableDictionary<NSValue*,NSArray*> *pendingPickFilePromises;
 }
 
@@ -168,11 +168,11 @@ static NSString *BOOKMARK = @"bookmark://";
   }
 }
 
-- (void)writeFile:(nonnull NSString *)filepath
-             data:(nonnull NSMutableData *)data
+- (void)writeFile:(NSString *)filepath
+             data:(RCTArrayBuffer *)data
           options:(JS::NativeReactNativeFs::FileOptionsT &)options
-          resolve:(nonnull RCTPromiseResolveBlock)resolve
-           reject:(nonnull RCTPromiseRejectBlock)reject
+          resolve:(RCTPromiseResolveBlock)resolve
+           reject:(RCTPromiseRejectBlock)reject
 {
   NSMutableDictionary *attributes = [[NSMutableDictionary alloc] init];
 
@@ -180,7 +180,8 @@ static NSString *BOOKMARK = @"bookmark://";
     [attributes setValue:options.NSFileProtectionKey() forKey:@"NSFileProtectionKey"];
   }
 
-  BOOL success = [[NSFileManager defaultManager] createFileAtPath:filepath contents:data attributes:attributes];
+  NSData *nsData = [NSData dataWithBytes:data.mutableBytes length:data.length];
+  BOOL success = [[NSFileManager defaultManager] createFileAtPath:filepath contents:nsData attributes:attributes];
 
   if (!success) {
     return reject(@"ENOENT", [NSString stringWithFormat:@"ENOENT: no such file or directory, open '%@'", filepath], nil);
@@ -189,10 +190,10 @@ static NSString *BOOKMARK = @"bookmark://";
   return resolve(nil);
 }
 
-- (void)appendFile:(nonnull NSString *)filepath
-              data:(nonnull NSMutableData *)data
-           resolve:(nonnull RCTPromiseResolveBlock)resolve
-            reject:(nonnull RCTPromiseRejectBlock)reject
+- (void)appendFile:(NSString *)filepath
+              data:(RCTArrayBuffer *)data
+           resolve:(RCTPromiseResolveBlock)resolve
+            reject:(RCTPromiseRejectBlock)reject
 {
   NSError *error = nil;
   NSURL *url = [ReactNativeFs pathToUrl:filepath error:&error];
@@ -202,10 +203,11 @@ static NSString *BOOKMARK = @"bookmark://";
 
   @try {
     NSFileManager *fM = [NSFileManager defaultManager];
+    NSData *nsData = [NSData dataWithBytes:data.mutableBytes length:data.length];
 
     if (![fM fileExistsAtPath:filepath])
     {
-      BOOL success = [[NSFileManager defaultManager] createFileAtPath:filepath contents:data attributes:nil];
+      BOOL success = [[NSFileManager defaultManager] createFileAtPath:filepath contents:nsData attributes:nil];
 
       if (!success) {
         return reject(@"ENOENT", [NSString stringWithFormat:@"ENOENT: no such file or directory, open '%@'", filepath], nil);
@@ -218,7 +220,7 @@ static NSString *BOOKMARK = @"bookmark://";
       NSFileHandle *fH = [NSFileHandle fileHandleForUpdatingAtPath:filepath];
 
       [fH seekToEndOfFile];
-      [fH writeData:data];
+      [fH writeData:nsData];
 
       return resolve(nil);
     } @catch (NSException *exception) {
@@ -238,17 +240,21 @@ static NSString *BOOKMARK = @"bookmark://";
   }
 }
 
-- (void)write:(nonnull NSString *)filepath
-         data:(nonnull NSMutableData *)data
+- (void)write:(NSString *)filepath
+         data:(RCTArrayBuffer *)data
      position:(double)position
-      resolve:(nonnull RCTPromiseResolveBlock)resolve
-       reject:(nonnull RCTPromiseRejectBlock)reject
+      resolve:(RCTPromiseResolveBlock)resolve
+       reject:(RCTPromiseRejectBlock)reject
 {
   NSFileManager *fM = [NSFileManager defaultManager];
 
+  // NOTE: Tried "no copy" here, it leads to a malloc error,
+  // perhaps copying can be avoided with some additional steps... but whatever, let's do it simple for now.
+  NSData *nsData = [NSData dataWithBytes:data.mutableBytes length:data.length];
+
   if (![fM fileExistsAtPath:filepath])
   {
-    BOOL success = [[NSFileManager defaultManager] createFileAtPath:filepath contents:data attributes:nil];
+    BOOL success = [[NSFileManager defaultManager] createFileAtPath:filepath contents:nsData attributes:nil];
 
     if (!success) {
       return reject(@"ENOENT", [NSString stringWithFormat:@"ENOENT: no such file or directory, open '%@'", filepath], nil);
@@ -265,7 +271,7 @@ static NSString *BOOKMARK = @"bookmark://";
     } else {
       [fH seekToEndOfFile];
     }
-    [fH writeData:data];
+    [fH writeData:nsData];
 
     return resolve(nil);
   } @catch (NSException *e) {
@@ -1315,10 +1321,10 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls
 # endif
 }
 
-- (nonnull NSMutableData *)getArrayBuffer:(double)id
+- (RCTArrayBuffer *)getArrayBuffer:(double)id
 {
   NSNumber *key = @(id);
-  NSMutableData *res = data[key];
+  RCTArrayBuffer *res = data[key];
   [data removeObjectForKey:key];
   return res;
 }
@@ -1327,7 +1333,12 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls
 {
   if (++lastDataKey == INT_MAX) lastDataKey = 0;
   NSNumber *key = @(lastDataKey);
-  self->data[key] = [NSMutableData dataWithData:data];
+
+  // TODO: Perhaps, the data copy can be avoided here... but I don't quite
+  // remember right now how it all works, and don't have spare time to dig
+  // into it / experiment right now... let's just go with the safe, easy way for now.
+  self->data[key] = [RCTArrayBuffer arrayBufferWithCopiedBytes:data.bytes length:data.length];
+
   return key;
 }
 
