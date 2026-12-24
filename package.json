@@ -36,10 +36,16 @@
   },
   "author": "Dr. Sergey Pogodin <doc@pogodin.studio> (https://dr.pogodin.studio)",
   "license": "MIT",
-  "funding": {
-    "type": "github",
-    "url": "https://github.com/sponsors/birdofpreyru"
-  },
+  "funding": [
+    {
+      "type": "github",
+      "url": "https://github.com/sponsors/birdofpreyru"
+    },
+    {
+      "type": "individual",
+      "url": "https://dr.pogodin.studio/__api__/pay/react-native-fs-financial-contribution"
+    }
+  ],
   "bugs": {
     "url": "https://github.com/birdofpreyru/react-native-fs/issues"
   },

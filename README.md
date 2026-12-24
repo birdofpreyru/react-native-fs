@@ -17,7 +17,9 @@
 File system access for [React Native] applications for Android, iOS,
 Mac (Catalyst), and Windows platforms.
 
-[![Sponsor](https://raw.githubusercontent.com/birdofpreyru/react-native-fs/master/.README/sponsor.svg)](https://github.com/sponsors/birdofpreyru)
+[![Sponsor via GitHub](https://raw.githubusercontent.com/birdofpreyru/react-native-fs/master/.README/sponsor-github.svg)](https://github.com/sponsors/birdofpreyru)
+&zwnj; &zwnj; &zwnj;
+[![Contribute via Stripe](https://raw.githubusercontent.com/birdofpreyru/react-native-fs/master/.README/contribute-stripe.svg)](https://dr.pogodin.studio/__api__/pay/react-native-fs-financial-contribution)
 
 ### Sponsored By
 [<img width=36 src="https://avatars.githubusercontent.com/u/20762604?s=36&v=4" />](https://github.com/GNUGradyn)
